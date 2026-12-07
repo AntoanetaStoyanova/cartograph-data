@@ -288,3 +288,12 @@ jobs:
         run: |
           echo "::error::La collecte a échoué : voir le résumé et le log en artefact."
           exit 1
+
+      # Dernière étape, même après une collecte en échec : dbt tourne dans le dépôt privé
+      # (R-COL-23), seul le lancement part d'ici. Un échec du lancement fait échouer l'étape.
+      - name: Lancer le contrôle qualité
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PRICES_TOKEN }} # actions: write sur cartograph-prices
+          CODE_REF: ${{ inputs.code_ref || 'main' }}
+        run: gh workflow run quality.yml -R AntoanetaStoyanova/cartograph-prices -f code_ref="$CODE_REF"
