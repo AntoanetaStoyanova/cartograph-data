@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-26",
+  "files": [
+    {
+      "bytes": 10164839,
+      "name": "cards-2026-12-26.parquet",
+      "release": "cartograph-data/catalogue",
+      "rows": 59630,
+      "sha256": "0be9d65d488d36c66951d72ee8c81cd86fde39c6ee9b10f321f89b52c3d53529"
+    },
+    {
+      "bytes": 70646,
+      "name": "card-changes-2026-12-26.parquet",
+      "release": "cartograph-data/catalogue",
+      "rows": 308,
+      "sha256": "640b50988c42f79faec6b7e181a8d27a0317e07be9c98e8725647f46a8f525d4"
+    },
+    {
+      "bytes": 49260,
+      "name": "sets-2026-12-26.parquet",
+      "release": "cartograph-data/catalogue",
+      "rows": 628,
+      "sha256": "c9a66edd182c53195848912b0a424fff920dbb9ff9c4f1e26d617ed4448f9c0e"
+    },
+    {
+      "bytes": 1414022,
+      "name": "prices-2026-12-26.parquet",
+      "release": "cartograph-prices/data-2026-12",
+      "rows": 30642,
+      "sha256": "123f78f41ae0e634840adcbd213109e5643e9f1f9f8d164d88eccece27356291"
+    },
+    {
+      "bytes": 1681269,
+      "name": "prices-2026-12-26.json.gz",
+      "release": "cartograph-prices/data-2026-12",
+      "rows": 30642,
+      "sha256": "a8e5fdf8bd049d7c289149f74cb9bb891dccc04fa1298c7ad3a6e6059f006f81"
+    }
+  ],
+  "repo_kib": 109,
+  "run_id": 51889245543,
+  "steps": {
+    "catalogue": {
+      "failed": 0,
+      "fetched": 1000,
+      "status": "ok"
+    },
+    "new_cards": {
+      "failed": 0,
+      "fetched": 0,
+      "status": "ok"
+    },
+    "prices": {
+      "failed": 0,
+      "fetched": 30642,
+      "status": "ok"
+    },
+    "sets": {
+      "failed": 0,
+      "fetched": 628,
+      "status": "ok"
+    }
+  },
+  "summary": true
+}
