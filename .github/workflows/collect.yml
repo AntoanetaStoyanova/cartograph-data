@@ -45,6 +45,30 @@ jobs:
           HC_URL: ${{ secrets.HEALTHCHECKS_PING_URL }}
         run: curl -fsS -m 10 --retry 5 -o /dev/null "$HC_URL/start" || true
 
+      # Une coupure vers l'API GitHub ne doit pas passer pour « Release absente ».
+      - name: Préparer les reprises
+        run: |
+          cat > "$RUNNER_TEMP/reprises.sh" <<'EOF'
+          retry() {
+            local i
+            for i in 1 2 3 4 5; do
+              "$@" && return 0
+              (( i == 5 )) || sleep $((i * 30))
+            done
+            return 1
+          }
+          ensure_release() {
+            gh release view "$1" > /dev/null || gh release create "$@"
+          }
+          # Liste vide si la Release n'existe pas, échec si GitHub ne répond pas.
+          list_assets() {
+            local err="$RUNNER_TEMP/list_assets.err"
+            gh release view "$1" --json assets --jq '.assets[].name' 2> "$err" && return 0
+            cat "$err" >&2
+            grep -q "release not found" "$err"
+          }
+          EOF
+
       - name: Installer cartograph
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,18 +106,16 @@ jobs:
       # latest_catalogue(before=jour) dans cartograph.
       - name: Télécharger le dernier catalogue
         run: |
-          if ! assets=$(gh release view catalogue --json assets --jq '.assets[].name'); then
-            echo "::notice::Release catalogue absente : aucun catalogue précédent."
-            exit 0
-          fi
+          source "$RUNNER_TEMP/reprises.sh"
+          assets=$(retry list_assets catalogue)
           limit="cards-$(date -u +%F).parquet"
           latest=$(grep -E '^cards-[0-9]{4}-[0-9]{2}-[0-9]{2}\.parquet$' <<< "$assets" \
             | awk -v limit="$limit" '$0 < limit' | sort | tail -n 1 || true)
           if [[ -z "$latest" ]]; then
-            echo "::notice::Release catalogue vide."
+            echo "::notice::Aucun catalogue précédent."
             exit 0
           fi
-          gh release download catalogue --pattern "$latest" --dir "$DATA_DIR/snapshots"
+          retry gh release download catalogue --pattern "$latest" --dir "$DATA_DIR/snapshots" --clobber
           echo "Catalogue précédent : $latest"
 
       # Délai propre à l'étape : les publications tournent même si la collecte s'éternise.
@@ -176,12 +198,10 @@ jobs:
             exit 0
           fi
           mapfile -t names <<< "$list"
-          if gh release view catalogue > /dev/null 2>&1; then
-            gh release edit catalogue --notes "$NOTES"
-          else
-            gh release create catalogue --title "Catalogue TCGdex" --notes "$NOTES"
-          fi
-          gh release upload catalogue "${names[@]/#/$DATA_DIR/snapshots/}" --clobber
+          source "$RUNNER_TEMP/reprises.sh"
+          retry ensure_release catalogue --title "Catalogue TCGdex" --notes "$NOTES"
+          retry gh release edit catalogue --notes "$NOTES"
+          retry gh release upload catalogue "${names[@]/#/$DATA_DIR/snapshots/}" --clobber
           echo "Publié dans catalogue : ${names[*]}"
 
       # Jamais bloquant ; jamais le fichier du jour, même s'il n'a pas été publié.
@@ -228,6 +248,7 @@ jobs:
             exit 0
           fi
           mapfile -t tags <<< "$list"
+          source "$RUNNER_TEMP/reprises.sh"
           for tag in "${tags[@]}"; do
             list=$(jq -r --arg release "cartograph-prices/$tag" '.files[] | select(.release == $release and .sha256 != null) | .name' "$manifest")
             mapfile -t names <<< "$list"
@@ -235,9 +256,8 @@ jobs:
             for name in "${names[@]}"; do
               files+=("$(locate "$name")")
             done
-            gh release view "$tag" > /dev/null 2>&1 \
-              || gh release create "$tag" --title "$tag" --notes "Prix et JSON brut du mois ${tag#data-}."
-            gh release upload "$tag" "${files[@]}" --clobber
+            retry ensure_release "$tag" --title "$tag" --notes "Prix et JSON brut du mois ${tag#data-}."
+            retry gh release upload "$tag" "${files[@]}" --clobber
             printf 'Envoyé dans %s : %s\n' "$tag" "${names[*]}"
           done
 
